@@ -257,3 +257,5 @@ function drawSunlightBeam(ctx, segments) {
 }
 
 // Specular ray-tracing and rendering for directional sunlight beams.
+
+// Reflection loop is capped by maxBounces to prevent infinite rays.
