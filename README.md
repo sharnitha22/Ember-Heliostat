@@ -1,4 +1,4 @@
-﻿# Ember-Heliostat
+# Ember-Heliostat
 
 ## Project Structure
 
