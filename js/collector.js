@@ -87,3 +87,5 @@ class LightCollector {
 }
 
 // Oscillating solar light collector with illumination charge arc.
+
+// Charge fills while illuminated and slowly decays when unlit.
