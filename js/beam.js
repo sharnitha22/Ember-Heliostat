@@ -255,3 +255,5 @@ function drawSunlightBeam(ctx, segments) {
 
   ctx.restore();
 }
+
+// Specular ray-tracing and rendering for directional sunlight beams.
