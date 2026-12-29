@@ -95,3 +95,5 @@ function createLevel(levelIndex, width, height) {
     hazards,
   };
 }
+
+// Level definitions and factory for Level 1 and Level 2.
