@@ -221,3 +221,5 @@ function drawBellowsRoom(ctx, width, height) {
   ctx.closePath();
   ctx.fill();
 }
+
+// Canvas 2D renderer for the blacksmith bellows room background.
