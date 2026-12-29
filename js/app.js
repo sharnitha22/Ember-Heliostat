@@ -359,3 +359,5 @@ document.addEventListener("DOMContentLoaded", () => {
   updateOverlay(stateManager.getState());
   requestAnimationFrame(gameLoop);
 });
+
+// Main game loop tying together state, input, rendering, and scoring.
