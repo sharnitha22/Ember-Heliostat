@@ -22,3 +22,5 @@ const GAME_CONFIG = {
     max: 5,
   },
 };
+
+// Game configuration: canvas size, player speed, mirror angles, timer, and lives.
