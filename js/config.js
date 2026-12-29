@@ -24,3 +24,5 @@ const GAME_CONFIG = {
 };
 
 // Game configuration: canvas size, player speed, mirror angles, timer, and lives.
+
+// Edit values below to tune difficulty and room dimensions.
