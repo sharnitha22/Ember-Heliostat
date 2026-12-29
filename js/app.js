@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const ctx = canvas.getContext("2d");
   const timerEl = document.getElementById("timer");
   const livesEl = document.getElementById("lives");
+  const scoreEl = document.getElementById("score");
 
   const overlay = document.getElementById("state-overlay");
   const overlayTitle = document.getElementById("overlay-title");
@@ -33,17 +34,62 @@ document.addEventListener("DOMContentLoaded", () => {
   );
   player.attachControls();
 
-  const mirrors = [
-    new HeliostatMirror(Math.round(canvas.width * 0.36), Math.round(canvas.height * 0.62), 45),
-    new HeliostatMirror(Math.round(canvas.width * 0.64), Math.round(canvas.height * 0.62), 135),
-    new HeliostatMirror(Math.round(canvas.width * 0.50), Math.round(canvas.height * 0.80), 0),
-  ];
+  // Load active level (Level 1 has no charcoal hazards; Level 2 adds charcoal drafts)
+  let currentLevelIndex = 0;
+  let currentLevel = createLevel(currentLevelIndex, canvas.width, canvas.height);
+  let { mirrors, switches, sunOrigin, sunDirection, hazards } = currentLevel;
+  let targetReceiver = currentLevel.collector;
+  const beamBounds = { minX: 28, maxX: canvas.width - 28, minY: 26, maxY: canvas.height };
+  let lastBeamResult = { segments: [], hitMirrors: [], hitTarget: false };
+  let invulnTimer = 0;
 
-  const switches = [
-    new MirrorSwitch(Math.round(canvas.width * 0.24), Math.round(canvas.height * 0.86), mirrors[0], "SW-1"),
-    new MirrorSwitch(Math.round(canvas.width * 0.76), Math.round(canvas.height * 0.86), mirrors[1], "SW-2"),
-    new MirrorSwitch(Math.round(canvas.width * 0.50), Math.round(canvas.height * 0.92), mirrors[2], "SW-3"),
-  ];
+  // Ambient rising forge ember particles for visual polish
+  const embers = Array.from({ length: 18 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 1.5 + Math.random() * 2.2,
+    vy: 18 + Math.random() * 28,
+    drift: (Math.random() - 0.5) * 18,
+    alpha: 0.25 + Math.random() * 0.55,
+  }));
+
+  function updateEmbers(dt) {
+    for (const e of embers) {
+      e.y -= e.vy * dt;
+      e.x += e.drift * dt;
+      if (e.y < 10) {
+        e.y = canvas.height - 8;
+        e.x = 60 + Math.random() * (canvas.width - 120);
+      }
+    }
+  }
+
+  function drawEmbers(ctx) {
+    ctx.save();
+    for (const e of embers) {
+      ctx.fillStyle = `rgba(251, 191, 36, ${e.alpha})`;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function loadLevel(index) {
+    currentLevelIndex = index;
+    currentLevel = createLevel(currentLevelIndex, canvas.width, canvas.height);
+    mirrors = currentLevel.mirrors;
+    switches = currentLevel.switches;
+    sunOrigin = currentLevel.sunOrigin;
+    sunDirection = currentLevel.sunDirection;
+    hazards = currentLevel.hazards;
+    targetReceiver = currentLevel.collector;
+    lastBeamResult = { segments: [], hitMirrors: [], hitTarget: false };
+    invulnTimer = 0;
+    gameData.timeLeft = currentLevel.timeLimit;
+    player.reset();
+    updateHUD();
+  }
 
   function getNearestMirror() {
     const px = player.x + player.width / 2;
@@ -65,6 +111,7 @@ document.addEventListener("DOMContentLoaded", () => {
     mirrorAngle: GAME_CONFIG.mirrors.defaultAngle,
     timeLeft: GAME_CONFIG.timer.initialSeconds,
     lives: GAME_CONFIG.lives.initial,
+    score: 0,
   };
 
   function resetGameData() {
@@ -72,14 +119,21 @@ document.addEventListener("DOMContentLoaded", () => {
     gameData.mirrorAngle = GAME_CONFIG.mirrors.defaultAngle;
     gameData.timeLeft = GAME_CONFIG.timer.initialSeconds;
     gameData.lives = GAME_CONFIG.lives.initial;
+    gameData.score = 0;
     player.reset();
     mirrors.forEach((m) => m.reset());
     switches.forEach((s) => s.reset());
+    targetReceiver.reset();
+    hazards.forEach((h) => h.reset());
+    invulnTimer = 0;
     updateHUD();
   }
 
   function updateHUD() {
-    timerEl.textContent = gameData.timeLeft;
+    scoreEl.textContent = Math.floor(gameData.score);
+    const secs = Math.max(0, Math.ceil(gameData.timeLeft));
+    timerEl.textContent = secs;
+    timerEl.classList.toggle("warning", secs <= GAME_CONFIG.timer.warningThreshold);
     livesEl.textContent = gameData.lives;
   }
 
@@ -134,11 +188,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const nearbyMirror = getNearestMirror();
     mirrors.forEach((mirror) => mirror.draw(ctx, mirror === nearbyMirror));
 
-    player.draw(ctx);
+    lastBeamResult = traceSunlightBeam(
+      sunOrigin,
+      sunDirection,
+      mirrors,
+      beamBounds,
+      8,
+      targetReceiver
+    );
+    targetReceiver.draw(ctx);
+    drawSunlightBeam(ctx, lastBeamResult.segments);
+    drawSunlightEmitter(ctx, sunOrigin);
+    hazards.forEach((h) => h.draw(ctx));
+    drawEmbers(ctx);
+
+    if (invulnTimer <= 0 || Math.floor(invulnTimer * 10) % 2 === 0) {
+      player.draw(ctx);
+    }
+    if (invulnTimer > 1.0) {
+      ctx.fillStyle = "rgba(220, 38, 38, 0.25)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
     ctx.fillStyle = "rgba(243, 244, 246, 0.85)";
     ctx.font = "15px system-ui, sans-serif";
     ctx.fillText(
-      `Move: WASD/Arrows | Rotate: Q/E | Switch: F/Space or Click`,
+      `${currentLevel.name} | Move: WASD/Arrows | Rotate: Q/E | Switch: F/Space | Bounces: ${lastBeamResult.hitMirrors.length}`,
       42,
       46
     );
@@ -148,9 +222,53 @@ document.addEventListener("DOMContentLoaded", () => {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
+    updateEmbers(dt);
     if (stateManager.is(GAME_STATES.PLAYING)) {
+      gameData.timeLeft = Math.max(0, gameData.timeLeft - dt);
+      if (gameData.timeLeft <= 0) {
+        updateHUD();
+        SoundFX.playGameOver();
+        stateManager.transition(GAME_STATES.GAME_OVER);
+      }
+
       player.update(dt, roomBounds);
       switches.forEach((sw) => sw.update(dt));
+      targetReceiver.update(dt, lastBeamResult.hitTarget);
+
+      if (lastBeamResult.hitTarget) {
+        const bounceMultiplier = Math.max(1, lastBeamResult.hitMirrors.length);
+        gameData.score += 100 * bounceMultiplier * dt;
+        updateHUD();
+      }
+
+      if (invulnTimer > 0) {
+        invulnTimer = Math.max(0, invulnTimer - dt);
+      }
+
+      hazards.forEach((h) => {
+        h.update(dt, beamBounds);
+        if (invulnTimer <= 0 && h.collidesWithPlayer(player)) {
+          gameData.lives -= 1;
+          invulnTimer = 1.25;
+          SoundFX.playDamage();
+          updateHUD();
+          if (gameData.lives <= 0) {
+            SoundFX.playGameOver();
+            stateManager.transition(GAME_STATES.GAME_OVER);
+          }
+        }
+      });
+
+      if (targetReceiver.charge >= 1) {
+        gameData.score += 500;
+        SoundFX.playWin();
+        updateHUD();
+        if (currentLevelIndex + 1 < LEVELS.length) {
+          loadLevel(currentLevelIndex + 1);
+        } else {
+          stateManager.transition(GAME_STATES.WIN);
+        }
+      }
     }
 
     render();
@@ -199,6 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const target = getNearestMirror();
       if (target) {
         target.rotate(key === "e" ? 1 : -1);
+        SoundFX.playRotate();
       }
       return;
     }
@@ -208,6 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (nearbySwitch) {
         event.preventDefault();
         nearbySwitch.trigger();
+        SoundFX.playSwitch();
       }
     }
   });
@@ -224,12 +344,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const clickedSwitch = switches.find((s) => s.containsPoint(x, y));
     if (clickedSwitch) {
       clickedSwitch.trigger();
+      SoundFX.playSwitch();
       return;
     }
 
     const clicked = mirrors.find((m) => m.containsPoint(x, y));
     if (clicked) {
       clicked.rotate(1);
+      SoundFX.playRotate();
     }
   });
 
