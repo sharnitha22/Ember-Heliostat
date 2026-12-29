@@ -57,3 +57,5 @@ const SoundFX = (() => {
 })();
 
 // Synthesized Web Audio API sound effects (zero external assets).
+
+// AudioContext resumes automatically on first user gesture.
