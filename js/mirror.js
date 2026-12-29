@@ -80,3 +80,5 @@ class HeliostatMirror {
     ctx.textAlign = "left";
   }
 }
+
+// Heliostat mirror entity supporting 45-degree rotation steps.
