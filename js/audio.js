@@ -55,3 +55,5 @@ const SoundFX = (() => {
     },
   };
 })();
+
+// Synthesized Web Audio API sound effects (zero external assets).
