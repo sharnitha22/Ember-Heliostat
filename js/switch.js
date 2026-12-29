@@ -141,3 +141,5 @@ class MirrorSwitch {
     }
   }
 }
+
+// Interactive floor lever switch linked to a target heliostat mirror.
