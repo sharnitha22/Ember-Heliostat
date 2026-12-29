@@ -60,3 +60,5 @@ class StateManager {
     return () => this.listeners.delete(listener);
   }
 }
+
+// Game state enum and validated state transition manager.
