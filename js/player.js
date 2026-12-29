@@ -118,3 +118,5 @@ class Player {
     ctx.fill();
   }
 }
+
+// Player entity with WASD/Arrow movement and room boundary clamping.
