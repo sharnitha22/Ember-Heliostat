@@ -62,3 +62,5 @@ class StateManager {
 }
 
 // Game state enum and validated state transition manager.
+
+// Transitions outside VALID_TRANSITIONS are safely ignored.
