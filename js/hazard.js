@@ -76,3 +76,5 @@ class CharcoalDraft {
     ctx.restore();
   }
 }
+
+// Moving charcoal draft hazard with turbulence and player collision.
