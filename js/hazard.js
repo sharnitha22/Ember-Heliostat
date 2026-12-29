@@ -78,3 +78,5 @@ class CharcoalDraft {
 }
 
 // Moving charcoal draft hazard with turbulence and player collision.
+
+// Hazards wrap horizontally across room bounds for continuous flow.
