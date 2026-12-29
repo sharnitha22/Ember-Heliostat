@@ -85,3 +85,5 @@ class LightCollector {
     }
   }
 }
+
+// Oscillating solar light collector with illumination charge arc.
